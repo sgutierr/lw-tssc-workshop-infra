@@ -1,0 +1,84 @@
+{{- if and .Values.gitea.enabled .Values.seed.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.seed.configMapName }}
+  namespace: {{ .Values.gitea.namespace }}
+  labels:
+    {{- include "gitea.labels" . | nindent 4 }}
+    app.kubernetes.io/component: seed
+  annotations:
+    argocd.argoproj.io/sync-wave: {{ .Values.gitea.syncWaves.seed | quote }}
+data:
+  seed-lightwell-dependencies.sh: |
+{{ .Files.Get "files/seed/seed-lightwell-dependencies.sh" | indent 4 }}
+  seed-hummingbird-mirror.sh: |
+{{ .Files.Get "files/seed/seed-hummingbird-mirror.sh" | indent 4 }}
+  seed-student-repos.sh: |
+{{ .Files.Get "files/seed/seed-student-repos.sh" | indent 4 }}
+  student-seed-from-templates.sh: |
+{{ .Files.Get "files/seed/student-seed-from-templates.sh" | indent 4 }}
+{{- if .Values.seed.python.enabled }}
+  student-seed-python-from-templates.sh: |
+{{ .Files.Get "files/seed/student-seed-python-from-templates.sh" | indent 4 }}
+{{- end }}
+  student-ensure-gitea-user.sh: |
+{{ .Files.Get "files/seed/student-ensure-gitea-user.sh" | indent 4 }}
+  assemble-repo.sh: |
+{{ .Files.Get "files/seed/assemble-repo.sh" | indent 4 }}
+  assemble-gitops-repo.sh: |
+{{ .Files.Get "files/seed/assemble-gitops-repo.sh" | indent 4 }}
+  assemble-skeleton.sh: |
+{{ .Files.Get "files/seed/assemble-skeleton.sh" | indent 4 }}
+  # Embedded fallback only (SOURCE_MODE=embedded) — live mode isolates spring-boot-lw-poc/app
+  # GitHub file is pom.xml.example (Dependabot); ConfigMap key repo-pom.xml still becomes pom.xml.
+  repo-README.md: |
+{{ .Files.Get "files/seed/repo/README.md" | indent 4 }}
+  repo-pom.xml: |
+{{ .Files.Get "files/seed/repo/pom.xml.example" | indent 4 }}
+  repo-gitignore: |
+{{ .Files.Get "files/seed/repo/.gitignore" | indent 4 }}
+  # Lab overlay merged onto isolated app root (students never see monorepo)
+  overlay-README.md: |
+{{ .Files.Get "files/seed/overlay/README.md" | indent 4 }}
+  overlay-tekton-pipeline.yaml: |
+{{ .Files.Get "files/seed/overlay/tekton/pipeline.yaml" | indent 4 }}
+  overlay-tekton-pipelinerun.yaml: |
+{{ .Files.Get "files/seed/overlay/tekton/pipelinerun.yaml" | indent 4 }}
+  overlay-tekton-rbac.yaml: |
+{{ .Files.Get "files/seed/overlay/tekton/rbac.yaml" | indent 4 }}
+  overlay-renovate.json: |
+{{ .Files.Get "files/seed/overlay/renovate.json" | indent 4 }}
+  overlay-lightwell-pins.properties: |
+{{ .Files.Get "files/seed/overlay/lightwell-pins.properties" | indent 4 }}
+  overlay-Dockerfile.known-bad: |
+{{ .Files.Get "files/seed/overlay/Dockerfile.known-bad" | indent 4 }}
+  # GitOps chart overlay (Module 5 Ex4 / #100) — no ./app in that remote
+  overlay-gitops-README.md: |
+{{ .Files.Get "files/seed/overlay-gitops/README.md" | indent 4 }}
+  overlay-gitops-PROMOTE.md: |
+{{ .Files.Get "files/seed/overlay-gitops/PROMOTE.md" | indent 4 }}
+  overlay-gitops-admission-trust-policy.yaml: |
+{{ .Files.Get "files/seed/overlay-gitops/admission/trust-policy.yaml" | indent 4 }}
+  # Prod GitOps overlay (V2-17) — second remote; wrong digest; no TrustPolicy
+  overlay-gitops-prod-README.md: |
+{{ .Files.Get "files/seed/overlay-gitops-prod/README.md" | indent 4 }}
+  overlay-gitops-prod-PROMOTE.md: |
+{{ .Files.Get "files/seed/overlay-gitops-prod/PROMOTE.md" | indent 4 }}
+{{- if .Values.seed.python.enabled }}
+  # Python track — FastAPI app + gitops overlays (off at provision; V2-12)
+  overlay-python-README.md: |
+{{ .Files.Get "files/seed/overlay-python/README.md" | indent 4 }}
+  overlay-python-tekton-pipeline.yaml: |
+{{ .Files.Get "files/seed/overlay-python/tekton/pipeline.yaml" | indent 4 }}
+  overlay-python-tekton-pipelinerun.yaml: |
+{{ .Files.Get "files/seed/overlay-python/tekton/pipelinerun.yaml" | indent 4 }}
+  overlay-python-tekton-rbac.yaml: |
+{{ .Files.Get "files/seed/overlay-python/tekton/rbac.yaml" | indent 4 }}
+  overlay-python-gitops-README.md: |
+{{ .Files.Get "files/seed/overlay-python-gitops/README.md" | indent 4 }}
+  overlay-python-gitops-PROMOTE.md: |
+{{ .Files.Get "files/seed/overlay-python-gitops/PROMOTE.md" | indent 4 }}
+{{- end }}
+{{- end }}

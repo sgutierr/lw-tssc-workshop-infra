@@ -1,0 +1,184 @@
+# Workshop Gitea — student-facing git for Module 5 (not the workshop GitOps monorepo).
+
+gitea:
+  enabled: true
+  namespace: gitea
+  name: gitea
+  routeHostPrefix: gitea
+  image: docker.io/gitea/gitea:1.22.3
+  replicas: 1
+  # anyuid SCC — Gitea image UID expectations under restricted OpenShift SCCs
+  anyuidScc: true
+  syncWaves:
+    namespace: "0"
+    rbac: "1"
+    config: "1"
+    deploy: "2"
+    route: "3"
+    seed: "4"
+    applicationset: "5"
+    labConfig: "6"
+  pvc:
+    size: 5Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  # Workshop-only admin — override via values / RHDP secrets in shared envs
+  admin:
+    username: gitea-admin
+    password: "workshop-gitea-admin-changeme"
+    email: gitea-admin@workshop.local
+    secretName: gitea-admin
+  # SQLite under /data (PVC). DISABLE_REGISTRATION — users created by seed Job.
+  config:
+    disableRegistration: true
+    requireSigninView: false
+    defaultPrivate: false
+
+# Workshop Gitea user. Each catalog claim is a dedicated environment with this
+# single learner account (org lw-student, stage namespace lw-poc-staging).
+student:
+  username: student
+  password: "workshop-student-changeme"
+  email: student@workshop.local
+  fullName: Workshop Student
+
+seed:
+  enabled: true
+  jobName: gitea-student-repo-seed
+  configMapName: gitea-student-repo-seed
+  serviceAccountName: gitea-seed
+  # Root-capable UBI so seed can install git/python3 and download oc (origin-cli is non-root).
+  image: registry.access.redhat.com/ubi9/ubi:latest
+  imagePullPolicy: IfNotPresent
+  backoffLimit: 6
+  ttlSecondsAfterFinished: 86400
+  # Operator prepares *template* remotes only. The learner creates org lw-student + repos
+  # in Showroom Module 2, then seed from templates (AGENTS.md / #120).
+  templates:
+    org: workshop-templates
+    orgFullName: Workshop Templates
+    orgDescription: >-
+      Operator-prepared app and GitOps trees isolated from the workshop monorepo.
+      Learners clone these into the lw-student organization — never GitHub.
+    # RHDH fetch:template sources — public; not learner push targets.
+    skeleton:
+      enabled: true
+      repoName: lightwell-java-service
+      repoDescription: "RHDH Software Template skeleton (fetch:template; Module 3)"
+      sourcePath: automation/gitops/components/rhdh/files/skeletons/lightwell-java-service
+    # Python skeleton files stay in git (V2-44 / V2-90). Do not seed at provision (V2-12).
+    skeletonPython:
+      enabled: false
+      repoName: lightwell-python-service
+      repoDescription: "RHDH Software Template skeleton (fetch:template; Module 7+)"
+      sourcePath: automation/gitops/components/rhdh/files/skeletons/lightwell-python-service
+  # Track 1 starter cloned directly in Showroom; always sourced from workshop Git.
+  hummingbirdMirror:
+    enabled: true
+    repoName: hummingbird-mirror-pipeline
+    sourcePath: content/modules/ROOT/examples/hummingbird-mirror-pipeline
+  # Track 2 starter, imported from the same workshop revision as its OSV fixture.
+  lightwellDependencies:
+    enabled: true
+    repoName: lightwell-dependencies
+    sourcePath: content/modules/ROOT/examples/lightwell-dependencies
+  # Learner repo names (under lw-student after Module 2 setup).
+  repoName: spring-boot-lw-poc
+  repoDescription: "Lightwell TSSC student lab repository (Modules 2–6; pom.xml + tools/osv-eval at root)"
+  defaultBranch: main
+  # Isolate learner app from the workshop GitOps monorepo (AGENTS.md Learner Git).
+  # live = clone source.repoUrl, copy source.path to Gitea repo root, include tools/osv-eval, + .tekton overlay.
+  # embedded = ConfigMap pom/README fallback only (dev without git clone).
+  source:
+    mode: live
+    # Injected by root-app from gitops.repoUrl / gitops.revision (operators only — not students).
+    repoUrl: ""
+    revision: main
+    path: automation/gitops/components/spring-boot-lw-poc/app
+    # Optional Secret with username/password (or token as password) for private GitOps clones.
+    # Leave empty for public repos. Never commit real credentials into values.
+    gitSecretName: ""
+    gitSslVerify: true
+  # Stage template remote: thin Helm chart (minus ./app) for Track 6.1 / Module 6 Ex4 (#100).
+  gitops:
+    enabled: true
+    repoName: gitops-spring-boot-lw-poc
+    repoDescription: "Lightwell TSSC student stage GitOps chart (Track 6.1)"
+    sourcePath: automation/gitops/components/spring-boot-lw-poc
+    # Prod is a second Gitea remote (V2-17 / Q25), not a second values file.
+    prod:
+      enabled: true
+      repoName: gitops-prod-spring-boot-lw-poc
+      repoDescription: "Lightwell TSSC student prod GitOps chart (Track 6.2); seed digest is wrong"
+  # Python FastAPI twin — files stay in git; off at provision (V2-12 single Java ns).
+  python:
+    enabled: false
+    repoName: fastapi-lw-poc
+    repoDescription: "Lightwell TSSC student FastAPI lab repository (Modules 7–9; requirements.txt at root)"
+    sourcePath: automation/gitops/components/fastapi-lw-poc/app
+    gitops:
+      repoName: gitops-fastapi-lw-poc
+      repoDescription: "Lightwell TSSC student FastAPI GitOps chart (Module 9 promote)"
+      sourcePath: automation/gitops/components/fastapi-lw-poc
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+# Argo CD Application pointing at the learner **stage** gitops remote (#100 / V2-17).
+# Remote exists after Module 2 learner setup; Argo retries until Healthy.
+gitopsAppSet:
+  enabled: true
+  name: lightwell-student-gitops-sb
+  argocdNamespace: openshift-gitops
+  project: default
+  appNamePrefix: lw-poc
+  namespacePrefix: lw-poc
+  # V2-21: stage is named, not prefix+username (was lw-poc-student).
+  appName: lw-poc-staging
+  namespace: lw-poc-staging
+  buildNamespace: lw-poc-build
+
+# Prod Argo Application (V2-17). Namespace matches admission chart lw-poc-prod.
+gitopsAppSetProd:
+  enabled: true
+  argocdNamespace: openshift-gitops
+  project: default
+  appName: lw-poc-prod
+  namespace: lw-poc-prod
+
+# Python Argo twin — off (V2-12). Do not create lw-fastapi-student.
+gitopsAppSetPython:
+  enabled: false
+  name: lightwell-student-gitops-fastapi
+  argocdNamespace: openshift-gitops
+  project: default
+  appNamePrefix: lw-fastapi
+  namespacePrefix: lw-fastapi
+
+labConfig:
+  enabled: true
+  title: "Lightwell TSSC Workshop — Student Git (Gitea)"
+  instructions: >-
+    Lab charts start Gitea, create the student user and prepare the Track 1
+    hummingbird-mirror-pipeline starter. Clone hummingbird_mirror_repo_url in Showroom.
+    For Track 3, create organization
+    lw-student and repos spring-boot-lw-poc, gitops-spring-boot-lw-poc (stage),
+    and gitops-prod-spring-boot-lw-poc (prod), then seed from workshop-templates
+    (see Showroom). student_repo_url is the expected Java app remote. Stage
+    namespace is lw-poc-staging; build is lw-poc-build (V2-21); prod is lw-poc-prod (V2-17). Python FastAPI is
+    not provisioned. Username is student; password is this ConfigMap's
+    student_password value (not the key name). Never clone the
+    workshop GitHub monorepo.
+
+deployer:
+  domain: ""
+  apiUrl: ""

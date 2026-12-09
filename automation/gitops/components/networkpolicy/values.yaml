@@ -1,0 +1,61 @@
+# V2-21 — two policies, two Checks. Do not merge Track 4 and Track 6.
+# Build ns is hermetic (seeded too open). App ns is operate (seeded open).
+
+networkPolicy:
+  enabled: true
+  syncWaves:
+    namespace: "0"
+    policy: "1"
+    labConfig: "2"
+
+build:
+  namespace: lw-poc-build
+  policyName: build-egress
+  # Seed allows all egress so the claim still works. Learner tightens (Track 4.3).
+  seedTooOpen: true
+
+stage:
+  namespace: lw-poc-staging
+  policyName: app-operate
+
+prod:
+  namespace: lw-poc-prod
+  policyName: app-operate
+
+# In-cluster allow-list taught in docs (not applied at provision).
+allow:
+  dnsNamespace: openshift-dns
+  dnsPort: 5353
+  registryNamespace: openshift-image-registry
+  registryPort: 5000
+  nexusNamespace: lightwell-repo
+  nexusHttpPort: 8081
+  nexusDockerPort: 5000
+  giteaNamespace: gitea
+  giteaPort: 3000
+  # OVN matches NetworkPolicy egress ports to *pod* ports, not Service ports.
+  # Central Service 443 → 8443; TUF 80 → 8080; Fulcio 80 → 5555; Rekor 80 → 3000; TPA 443 → 8080.
+  stackroxNamespace: stackrox
+  stackroxPort: 8443
+  tasNamespace: trusted-artifact-signer
+  tasTufPort: 8080
+  tasFulcioPort: 5555
+  tasFulcioGrpcPort: 5554
+  tasRekorPort: 3000
+  tpaNamespace: trusted-profile-analyzer
+  tpaPort: 8080
+
+labConfig:
+  enabled: true
+  title: "Lightwell TSSC Workshop — NetworkPolicy (Tracks 4.3 and 6)"
+  instructions: >-
+    Track 4.3: tighten NetworkPolicy build-egress in lw-poc-build to deny-egress
+    with DNS + internal registry + Nexus + in-cluster Gitea + kube API (so 4.4
+    clone and oc start-build work) plus stackrox / RHTAS / TPA pod ports (so ACS,
+    keyless sign, and optional TPA upload work after Routes are blocked). Seed is
+    too open. Track 6: app-operate on lw-poc-staging and lw-poc-prod stays operate
+    (seeded open). Do not merge the two Checks. Do not copy the worked example.
+
+deployer:
+  domain: ""
+  apiUrl: ""

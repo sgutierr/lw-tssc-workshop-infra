@@ -1,0 +1,100 @@
+# Red Hat Developer Hub — Lightwell TSSC workshop
+# Patterns adapted from RHADS / RHDH Operator install docs.
+# Root App-of-Apps injects rhdh.* and deployer.* (see automation/bootstrap-infra).
+
+rhdh:
+  # Chart-level gate (root-app Application only exists when components.rhdh.enabled)
+  enabled: true
+  # Instance namespace (Backstage CR + app ConfigMaps)
+  namespace: rhdh
+  # Backstage CR name
+  name: developer-hub
+  # CRD apiVersion — RHDH Operator 1.10+ serves v1alpha5 (v1alpha3 is not served)
+  apiVersion: rhdh.redhat.com/v1alpha5
+  replicas: 1
+  route:
+    enabled: true
+  database:
+    enableLocalDb: true
+  # Sync waves inside this chart (operator → config → instance)
+  syncWaves:
+    namespace: "0"
+    operator: "1"
+    config: "2"
+    instance: "3"
+    labConfig: "4"
+
+# OLM install of the RHDH Operator (recommended dedicated namespace)
+operator:
+  enabled: true
+  name: rhdh
+  namespace: rhdh-operator
+  channel: fast
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace
+  installPlanApproval: Automatic
+  # Empty targetNamespaces ⇒ AllNamespaces (OperatorHub default for RHDH)
+  createOperatorGroup: true
+
+# app-config.yaml content (ConfigMap → Backstage CR)
+appConfig:
+  title: "Lightwell TSSC Workshop — Developer Hub"
+  # When empty, baseUrl is derived as https://developer-hub-<namespace>.apps.<deployer.domain>
+  baseUrl: ""
+  # Catalog locations for Software Templates (Java scored; Python files stay in git, V2-12)
+  catalog:
+    fileLocations:
+      - /opt/app-root/src/catalog/lightwell-java-service.yaml
+
+# dynamic-plugins.yaml — includes defaults + Module 3 publish:gitea plugin
+dynamicPlugins:
+  enabled: true
+  configMapName: dynamic-plugins-rhdh
+  # Provision the pinned workshop release; students only use the action.
+  # Rebuild with automation/tools/package-rhdh-gitea-plugin.sh when upgrading.
+  giteaScaffolder:
+    enabled: true
+    package: "https://github.com/rhpds/lightwell-tssc-workshop/releases/download/rhdh-gitea-plugin-0.2.23-1/backstage-plugin-scaffolder-backend-module-gitea-dynamic-0.2.23.tgz"
+    integrity: "sha512-BmmMjVTttaMuSXCIfOEzWxD+Z55ZYBt4qvoUIPbEDm4DNAds7NSPa1SdXmR0HjQ64seKm8I/u4u5AFCfQoA3Fw=="
+
+
+# Software Templates (skeletons under files/skeletons/)
+softwareTemplates:
+  enabled: true
+  configMapName: rhdh-software-templates
+  # Mounted under extraFiles.mountPath
+  mountPath: /opt/app-root/src
+  # Prefer Gitea workshop-templates after seed (see catalog YAML).
+  # Kept for docs / fallbacks — fetch:template URL is substituted via GITEA_HOST_PLACEHOLDER.
+  skeletonUrl: https://GITEA_HOST_PLACEHOLDER/workshop-templates/lightwell-java-service
+  # Python template files stay in git; do not publish in the live catalog (V2-12).
+  python:
+    enabled: false
+  skeletonPythonUrl: https://GITEA_HOST_PLACEHOLDER/workshop-templates/lightwell-python-service
+
+# publish:gitea — Module 3 learner path (AGENTS.md). Credentials must create repos
+# under org lw-student. Workshop uses Gitea admin by default.
+giteaIntegration:
+  enabled: true
+  secretName: rhdh-gitea-scaffolder
+  username: gitea-admin
+  # Align default with automation/gitops/components/gitea values
+  password: "workshop-gitea-admin-changeme"
+
+# RHDP lab ConfigMap
+labConfig:
+  enabled: true
+  title: "Lightwell TSSC Workshop — Developer Hub"
+  instructions: >-
+    Module 3.1 uses Create -> Lightwell Java Service to publish
+    lw-student/spring-boot-lw-poc and register it in the Software Catalog.
+    Create the organization and grant the publishing identity access first.
+    Do not pre-create or delete the application repository. Confirm publish:gitea
+    is loaded on /create/actions before starting; see the RHDH chart README
+    for operator plugin setup. Students grant Renovate access and copy the
+    stage/prod GitOps templates separately with the commands in module 3.1.
+
+# Injected by root-app / field content workload
+deployer:
+  domain: ""
+  apiUrl: ""

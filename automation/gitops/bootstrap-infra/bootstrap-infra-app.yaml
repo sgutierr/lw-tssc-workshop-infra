@@ -7,18 +7,18 @@ spec:
   project: default
   source:
     repoURL: https://github.com/sgutierr/lw-tssc-workshop-infra.git
-    targetRevision: TAG
+    targetRevision: "1.0"
     path: automation/gitops/bootstrap-infra
     helm:
       valuesObject:
         gitops:
           repoUrl: https://github.com/sgutierr/lw-tssc-workshop-infra.git
-          revision: TAG
+          revision: "1.0"
         argocd:
           namespace: openshift-gitops
         deployer:
-          domain: apps.<dominio-del-cluster>
-          apiUrl: https://api.<dominio-del-cluster>:6443
+          domain: apps.ocp4.quitala.eu
+          apiUrl: https://api.ocp4.quitala.eu:6443
   destination:
     server: https://kubernetes.default.svc
     namespace: openshift-gitops

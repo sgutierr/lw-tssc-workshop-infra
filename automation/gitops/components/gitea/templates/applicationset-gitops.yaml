@@ -1,0 +1,49 @@
+{{- if and .Values.gitea.enabled .Values.gitopsAppSet.enabled }}
+{{- $giteaUrl := include "gitea.url" . }}
+{{- $user := .Values.student.username | default "student" }}
+{{- $appName := .Values.gitopsAppSet.appName | default (printf "%s-%s" (.Values.gitopsAppSet.appNamePrefix | default "lw-poc") $user) }}
+{{- $ns := .Values.gitopsAppSet.namespace | default (printf "%s-%s" (.Values.gitopsAppSet.namespacePrefix | default "lw-poc") $user) }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ $appName }}
+  namespace: {{ .Values.gitopsAppSet.argocdNamespace }}
+  labels:
+    {{- include "gitea.labels" . | nindent 4 }}
+    app.kubernetes.io/component: gitops-application
+    lightwell.workshop/student: {{ $user | quote }}
+    lightwell.workshop/env: stage
+  annotations:
+    argocd.argoproj.io/sync-wave: {{ .Values.gitea.syncWaves.applicationset | quote }}
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: {{ .Values.gitopsAppSet.project | quote }}
+  source:
+    repoURL: {{ printf "%s/lw-%s/%s.git" $giteaUrl $user .Values.seed.gitops.repoName | quote }}
+    targetRevision: {{ .Values.seed.defaultBranch | quote }}
+    path: .
+    helm:
+      values: |
+        springBootLwPoc:
+          enabled: true
+          namespace: {{ $ns }}
+          name: spring-boot-lw-poc
+        labDocs:
+          enabled: false
+        labConfig:
+          enabled: false
+        deployer:
+          domain: {{ .Values.deployer.domain | quote }}
+          apiUrl: {{ .Values.deployer.apiUrl | quote }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ $ns | quote }}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+{{- end }}

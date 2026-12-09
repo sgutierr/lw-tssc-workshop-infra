@@ -1,0 +1,147 @@
+# V2-59 — live-state Validate Jobs plus per-module report tokens. No Solve.
+# Seeds stay incomplete so a fresh claim fails.
+
+validateJobs:
+  enabled: true
+  namespace: lw-poc-validate
+  syncWaves:
+    namespace: "0"
+    rbac: "1"
+    scripts: "1"
+    reports: "2"
+    jobs: "2"
+    labConfig: "3"
+
+job:
+  serviceAccountName: validate-jobs
+  clusterRoleName: validate-jobs
+  image: registry.redhat.io/openshift4/ose-cli:latest
+  # Same binary Showroom copies onto the terminal (5.3 verify --key).
+  cosignImage: registry.redhat.io/rhtas/cosign-rhel9:1.3.0
+  # RoleBinding system:image-puller so 5.3 can pull the app image and .sig tag.
+  # Keep in sync with gitea gitopsAppSet.buildNamespace.
+  buildNamespace: lw-poc-build
+  # 7.1 reads Secret tpa-realm-cli-clients in this namespace. Keep in sync with rhtpa.namespace.
+  tpaNamespace: trusted-profile-analyzer
+  imagePullPolicy: IfNotPresent
+  backoffLimit: 0
+  activeDeadlineSeconds: 60
+  ttlSecondsAfterFinished: 86400
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+  # 5.3 copies cosign, then verifies. Cold pull of the cosign image needs the longer deadline.
+  cosignResources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+scriptsConfigMap: validate-scripts
+templatesConfigMap: validate-job-templates
+
+# One Job + one report ConfigMap per gated module.
+# Intro, 1.1, 2.1, and 2.2 are ungated. 2.1 and 2.2 succeed when the student reads Maven.
+# jobName / reportName = validate-|report-{{ id }}-{{ slug }}
+# quiz.key is unique per module; seed REPLACE_ME; allowed tokens live in check-NN.sh.
+modules:
+  - id: "02"
+    slug: hummingbird-mirror
+    title: "1 Build a verified base-image mirror with Ansible"
+    withCosign: true
+    activeDeadlineSeconds: 180
+    quiz:
+      - key: status
+  - id: "05"
+    slug: golden-path-source
+    title: "3.1 Golden-path source"
+    quiz:
+      - key: git_home
+  - id: "06"
+    slug: bind-base-deps
+    title: "3.2 Bind base + deps in source"
+    quiz:
+      - key: runtime_from
+  - id: "07"
+    slug: live-renovate
+    title: "3.3 Live Renovate"
+    quiz:
+      - key: who_changed_pins
+  - id: "08"
+    slug: forbid-list
+    title: "4.1 Source forbid-list"
+    quiz:
+      - key: hermetic_starts
+  - id: "09"
+    slug: prefetch
+    title: "4.2 Prefetch (Hermeto mapping)"
+    quiz:
+      - key: hermeto_maps_to
+  - id: "10"
+    slug: build-networkpolicy
+    title: "4.3 Build NetworkPolicy"
+    quiz:
+      - key: np_scope
+  - id: "11"
+    slug: build-sbom
+    title: "4.4 Build + SBOM"
+    quiz:
+      - key: image_builder
+  - id: "12"
+    slug: sign-keyless
+    title: "5.1 Sign (keyless)"
+    quiz:
+      - key: what_you_signed
+  - id: "13"
+    slug: attest-conforma
+    title: "5.2 Attest + Conforma"
+    quiz:
+      - key: policy_owner
+  - id: "14"
+    slug: disconnected-verify
+    title: "5.3 Disconnected verify"
+    # Copies cosign into the Job and verifies lab-cosign-pubkey (issue #129).
+    withCosign: true
+    activeDeadlineSeconds: 120
+    quiz:
+      - key: diode_honest
+  - id: "15"
+    slug: gitops-admission
+    title: "6.1 GitOps + admission"
+    quiz:
+      - key: live_api
+  - id: "16"
+    slug: prod-gitops
+    title: "6.2 Promote to prod repo"
+    quiz:
+      - key: how_promote
+  - id: "17"
+    slug: sbom-sor
+    title: "7.1 SBOM system of record"
+    quiz:
+      - key: sor_object
+  - id: "18"
+    slug: vex-acs
+    title: "7.2 VEX blast radius + ACS"
+    quiz:
+      - key: vex_layer
+
+labConfig:
+  enabled: true
+  title: "Lightwell TSSC Workshop — Validate Jobs"
+  instructions: >-
+    Each gated module has a learner-started Job in lw-poc-validate. Delete the
+    Job if it already exists, create it from validate-job-templates, then read
+    logs. Jobs are idempotent, under 60s, unlimited retries. There is no Solve.
+    Jobs grade cluster/git state and the report ConfigMap token for that
+    module. Do not copy validate-docs. Honor system: URLs still work if you skip.
+
+deployer:
+  domain: ""
+  apiUrl: ""
