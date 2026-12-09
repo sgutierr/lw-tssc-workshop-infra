@@ -1,0 +1,197 @@
+# Lightwell TSSC Workshop — Bootstrap Infra
+# AgnosticV gitops_path: automation/gitops/bootstrap-infra
+#
+# Sync wave ordering for enabled components (IdP → pipelines → operators → Gitea → config → app):
+#    5  — Workshop Keycloak (SSO for RHTPA): keycloak
+#    8  — OpenShift Pipelines (Tekton): pipelines
+#   10  — TSSC platform: rhtas, rhtpa, networkpolicy
+#   15  — Student Git (Gitea): gitea
+#   20  — Artifact manager / LWN pattern: lightwell-repo
+#   25  — Live Renovate bot (Gitea + Nexus): renovate
+#   40  — Spring Boot sample app: spring-boot-lw-poc
+#
+# Child charts live under automation/gitops/components/<name>/.
+
+# ============================================================
+# GitOps Configuration
+# ============================================================
+gitops:
+  repoUrl: "https://github.com/rhpds/lightwell-tssc-workshop.git"
+  # Keep this default aligned with the release tag when cutting a new release.
+  # Catalogs may omit this value; explicit overrides must match bootstrap targetRevision.
+  revision: "lightwell-tssc-workshop-1.0.3"
+  basePath: "automation/gitops"
+
+# ArgoCD settings
+argocd:
+  namespace: openshift-gitops
+  project: default
+
+# ============================================================
+# Components — enable/disable and configure each child chart
+# ============================================================
+components:
+
+  # --- Wave 5: Workshop IdP (required before RHTPA) ---
+  # Chart: automation/gitops/components/keycloak. Route host sso.<deployer.domain>/realms/tpa.
+  keycloak:
+    enabled: true
+    namespace: sso
+    syncWave: "5"
+
+  # --- Wave 8: OpenShift Pipelines (Tekton) ---
+  # Chart: automation/gitops/components/pipelines. OLM Subscription into openshift-operators.
+  pipelines:
+    enabled: true
+    namespace: openshift-operators
+    syncWave: "8"
+
+  # --- Wave 10: TSSC operators / platform ---
+  # Chart: automation/gitops/components/rhtas (#4).
+  rhtas:
+    enabled: true
+    namespace: trusted-artifact-signer
+    syncWave: "10"
+
+  # Chart: automation/gitops/components/rhtpa (#5). Requires the Keycloak SSO component above.
+  rhtpa:
+    enabled: true
+    namespace: trusted-profile-analyzer
+    syncWave: "10"
+
+  # Chart: automation/gitops/components/rhacs (#6). Enable when cluster capacity is ready.
+  rhacs:
+    enabled: false
+    namespace: stackrox
+    syncWave: "10"
+
+  # Chart: automation/gitops/components/admission (V2-16). Optional signed-image admission.
+  # Learner TrustPolicy → namespaced ImagePolicy. Do not score ClusterImagePolicy.
+  admission:
+    enabled: false
+    namespace: tssc-admission
+    syncWave: "10"
+
+  # Chart: automation/gitops/components/networkpolicy (V2-21).
+  # Creates lw-poc-build / lw-poc-staging / lw-poc-prod. Seed: too-open hermetic + open operate.
+  networkPolicy:
+    enabled: true
+    namespace: lw-poc-build
+    syncWave: "10"
+
+  # --- Wave 15: Student Git (learner repos for Module 5 — not the GitOps monorepo) ---
+  # Chart: automation/gitops/components/gitea. Seeds the student app + gitops remotes; Application → lw-poc-staging.
+  gitea:
+    enabled: true
+    namespace: gitea
+    syncWave: "15"
+    # Lab user (one per dedicated environment)
+    studentUsername: student
+    repoName: spring-boot-lw-poc
+    repoRevision: main
+    pomPath: pom.xml
+    # Python twin names kept for V2-90; not provisioned (V2-12).
+    pythonRepoName: fastapi-lw-poc
+
+  # --- Wave 20: Artifact manager (validated / remediated / OSV) ---
+  # Chart: automation/gitops/components/lightwell-repo (#7). Enable when ready to sync.
+  lightwellRepo:
+    enabled: true
+    namespace: lightwell-repo
+    syncWave: "20"
+    # Chart directory under automation/gitops/components/
+    chartPath: lightwell-repo
+
+  # --- Wave 25: Live Renovate against Gitea (V2-24). After Gitea (15) + Nexus (20). ---
+  # Chart: automation/gitops/components/renovate. Official image; Maven + dest Docker only.
+  # Opens PRs on lw-student/spring-boot-lw-poc after Module 2 seed.
+  renovate:
+    enabled: true
+    namespace: renovate
+    syncWave: "25"
+
+  # --- Wave 30: Developer Hub ---
+  # Chart: automation/gitops/components/rhdh (#3 / #120). Enabled with lab stack for Module 3 scaffold.
+  rhdh:
+    enabled: false
+    namespace: rhdh
+    syncWave: "30"
+    # Provision publish:gitea before module 3.1; see components/rhdh/README.md.
+    giteaScaffolder:
+      enabled: true
+      package: "https://github.com/rhpds/lightwell-tssc-workshop/releases/download/rhdh-gitea-plugin-0.2.23-1/backstage-plugin-scaffolder-backend-module-gitea-dynamic-0.2.23.tgz"
+      integrity: "sha512-BmmMjVTttaMuSXCIfOEzWxD+Z55ZYBt4qvoUIPbEDm4DNAds7NSPa1SdXmR0HjQ64seKm8I/u4u5AFCfQoA3Fw=="
+
+  # --- Wave 40: Sample applications ---
+  # Chart: automation/gitops/components/spring-boot-lw-poc (#24). This chart is deployed
+  # separately from the student-owned Gitea workload in lw-poc-staging.
+  springBootLwPoc:
+    enabled: true
+    namespace: spring-boot-lw-poc
+    syncWave: "40"
+    chartPath: spring-boot-lw-poc
+
+  # Chart: automation/gitops/components/fastapi-lw-poc. Keep off (V2-12). Files stay
+  # in git for V2-44 callouts / V2-90. Do not enable as a second catalog namespace.
+  fastapiLwPoc:
+    enabled: false
+    namespace: fastapi-lw-poc
+    syncWave: "40"
+    chartPath: fastapi-lw-poc
+
+  # Chart: automation/gitops/components/parasol-app (#8). Optional; keep off for critical path.
+  parasolApp:
+    # Optional secondary enterprise workload (after spring-boot-lw-poc)
+    enabled: false
+    namespace: parasol
+    syncWave: "40"
+    chartPath: parasol-app
+
+  # --- Wave 45: Validate Jobs scaffold (V2-51). After apps; before Showroom. ---
+  # Chart: automation/gitops/components/validate-jobs. Learner-started Jobs; no Solve.
+  # Track checks are V2-54. Report keys are V2-59.
+  validateJobs:
+    enabled: false
+    namespace: lw-poc-validate
+    syncWave: "45"
+
+  # --- Wave 50: Showroom lab guide (Modules 1–6 via site.yml) ---
+  showroom:
+    enabled: false
+    namespace: showroom
+    name: showroom
+    syncWave: "50"
+    content:
+      # Antora: site.yml → docs/modules/ROOT (Modules 1–6); chart automation/gitops/components/showroom (#19)
+      repoUrl: "https://github.com/rhpds/lightwell-tssc-workshop.git"
+      # Empty inherits gitops.revision. A different guide release is rejected.
+      repoRef: ""
+      antoraPlaybook: "site.yml"
+      image: "quay.io/rhpds/showroom-content:v1.3.1"
+    nookbag:
+      # ZT UI shell for split-screen via repo-root ui-config.yml (lab + /terminal/).
+      # Full zero-touch / LlamaStack automation remains out of scope (SHOWROOM-UPDATE-SPEC).
+      enabled: true
+      bundleUrl: "https://github.com/rhpds/nookbag/releases/download/nookbag-v0.4.0/nookbag-v0.4.0.zip"
+    terminal:
+      enabled: true
+      image: "quay.io/rhpds/openshift-showroom-terminal-ocp:latest"
+      # Required for Module 1–5 Showroom terminal `oc` across lab namespaces
+      labClusterAccess: true
+      resources:
+        requests:
+          cpu: "500m"
+          memory: "512Mi"
+        limits:
+          cpu: "500m"
+          memory: "1Gi"
+
+# ============================================================
+# Values injected by field content workload (do not modify)
+# ============================================================
+deployer:
+  domain: ""
+  apiUrl: ""
+
+fieldContent:
+  deploymentType: "helm"
