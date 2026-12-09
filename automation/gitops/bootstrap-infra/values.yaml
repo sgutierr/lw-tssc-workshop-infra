@@ -36,7 +36,7 @@ components:
   # Chart: automation/gitops/components/keycloak. Route host sso.<deployer.domain>/realms/tpa.
   keycloak:
     enabled: true
-    namespace: sso
+    namespace: keycloak
     syncWave: "5"
 
   # --- Wave 8: OpenShift Pipelines (Tekton) ---

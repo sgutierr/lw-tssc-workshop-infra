@@ -1,0 +1,36 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gitea-infra
+  namespace: openshift-gitops
+spec:
+project: default
+source:
+  repoURL: https://github.com/sgutierr/lw-tssc-workshop-infra.git
+  path: automation/gitops/components/gitea
+  targetRevision: "main"
+  helm:
+    valuesObject:
+      deployer:
+        apiUrl: https://api.ocp4.quitala.eu:6443
+        domain: apps.ocp4.quitala.eu
+      gitea:
+        enabled: true
+        namespace: gitea
+      seed:
+        defaultBranch: main
+        repoName: spring-boot-lw-poc
+        source:
+          mode: live
+          path: automation/gitops/components/spring-boot-lw-poc/app
+          repoUrl: https://github.com/sgutierr/lw-tssc-workshop-infra.git
+          revision: 'main'
+destination:
+  server: https://kubernetes.default.svc
+  namespace: gitea
+syncPolicy:
+  automated:
+    prune: true
+    selfHeal: true
+  syncOptions:
+    - CreateNamespace=true

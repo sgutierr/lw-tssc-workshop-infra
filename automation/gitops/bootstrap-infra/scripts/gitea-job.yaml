@@ -1,0 +1,178 @@
+kind: Job
+apiVersion: batch/v1
+metadata:
+  name: gitea-student-repo-seed
+  namespace: gitea
+  finalizers:
+    - argocd.argoproj.io/hook-finalizer
+  labels:
+    app.kubernetes.io/component: seed
+    app.kubernetes.io/instance: gitea-infra
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: gitea
+    app.kubernetes.io/part-of: lightwell-tssc-workshop
+    demo.redhat.com/application: lightwell-tssc-workshop
+spec:
+  manualSelector: false
+  backoffLimit: 6
+  completions: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: lightwell-tssc-workshop
+        app.kubernetes.io/instance: gitea-infra
+        demo.redhat.com/application: lightwell-tssc-workshop
+        app.kubernetes.io/component: seed
+        batch.kubernetes.io/job-name: gitea-student-repo-seed
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: gitea
+        job-name: gitea-student-repo-seed
+    spec:
+      restartPolicy: OnFailure
+      serviceAccountName: gitea-seed
+      schedulerName: default-scheduler
+      terminationGracePeriodSeconds: 30
+      securityContext: {}
+      containers:
+        - resources:
+            limits:
+              cpu: 500m
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          terminationMessagePath: /dev/termination-log
+          name: seed
+          command:
+            - /bin/bash
+            - '-ec'
+            - |
+              set -euo pipefail
+              # ConfigMap volume is read-only — assemble writable seed tree under /tmp.
+              WORKDIR=/tmp/gitea-seed
+              mkdir -p "${WORKDIR}"
+              if ! command -v git >/dev/null 2>&1 || ! command -v python3 >/dev/null 2>&1; then
+                dnf install -y -q git python3 openssl tar gzip && dnf clean all
+              fi
+              if ! command -v oc >/dev/null 2>&1; then
+                curl -fsSL -o /tmp/oc.tgz \
+                  https://mirror.openshift.com/pub/openshift-v4/clients/ocp/stable/openshift-client-linux.tar.gz
+                tar -C /usr/local/bin -xzf /tmp/oc.tgz oc
+              fi
+              export SEED_MOUNT=/seed
+              # Java app + gitops templates
+              bash /seed/assemble-repo.sh "${WORKDIR}/repo"
+              export GITOPS_SOURCE_PATH="automation/gitops/components/spring-boot-lw-poc"
+              export OVERLAY_GITOPS_PREFIX=overlay-gitops
+              echo " assemble-repo "${OVERLAY_GITOPS_PREFIX}
+              bash /seed/assemble-gitops-repo.sh "${WORKDIR}/gitops-repo"
+              export OVERLAY_GITOPS_PREFIX=overlay-gitops-prod
+              echo " assemble-repo-gitops "${OVERLAY_GITOPS_PREFIX}
+              bash /seed/assemble-gitops-repo.sh "${WORKDIR}/gitops-prod-repo"                            
+              export SKELETON_PATH="automation/gitops/components/rhdh/files/skeletons/lightwell-java-service"
+              echo " assemble-gitops-repo "${SKELETON_PATH}
+              bash /seed/assemble-skeleton.sh "${WORKDIR}/skeleton"
+              export SEED_DIR="${WORKDIR}"
+              echo " student-repos "${SKELETON_PATH}
+              bash /seed/seed-student-repos.sh
+              # Gitea and the template organization are ready. Import only Track 1.
+              bash /seed/seed-hummingbird-mirror.sh
+              # Import the Track 2 starter and canonical advisory after Gitea is ready.
+              bash /seed/seed-lightwell-dependencies.sh
+          env:
+            - name: DEPENDENCIES_REPO_NAME
+              value: lightwell-dependencies
+            - name: DEPENDENCIES_SOURCE_PATH
+              value: content/modules/ROOT/examples/lightwell-dependencies
+            - name: GITEA_URL
+              value: 'https://gitea.apps.ocp4.quitala.eu'
+            - name: GITEA_NAMESPACE
+              value: gitea
+            - name: GITEA_DEPLOYMENT
+              value: gitea
+            - name: REPO_NAME
+              value: spring-boot-lw-poc
+            - name: REPO_DESCRIPTION
+              value: Lightwell TSSC student lab repository (Modules 2–6; pom.xml + tools/osv-eval at root)
+            - name: DEFAULT_BRANCH
+              value: main
+            - name: TEMPLATES_ORG
+              value: workshop-templates
+            - name: TEMPLATES_ORG_FULL_NAME
+              value: Workshop Templates
+            - name: TEMPLATES_ORG_DESCRIPTION
+              value: Operator-prepared app and GitOps trees isolated from the workshop monorepo. Learners clone these into the lw-student organization — never GitHub.
+            - name: STUDENT_USERNAME
+              value: student
+            - name: STUDENT_PASSWORD
+              value: workshop-student-changeme
+            - name: STUDENT_EMAIL
+              value: student@workshop.local
+            - name: STUDENT_FULL_NAME
+              value: Workshop Student
+            - name: MIRROR_REPO_NAME
+              value: hummingbird-mirror-pipeline
+            - name: MIRROR_SOURCE_PATH
+              value: content/modules/ROOT/examples/hummingbird-mirror-pipeline
+            - name: SOURCE_MODE
+              value: live
+            - name: SOURCE_REPO_URL
+              value: 'https://github.com/sgutierr/lw-tssc-workshop-infra.git'
+            - name: SOURCE_REVISION
+              value: main
+            - name: SOURCE_PATH
+              value: automation/gitops/components/spring-boot-lw-poc/app
+            - name: SOURCE_GIT_SSL_VERIFY
+              value: 'true'
+            - name: GITOPS_REPO_NAME
+              value: gitops-spring-boot-lw-poc
+            - name: GITOPS_REPO_DESCRIPTION
+              value: Lightwell TSSC student stage GitOps chart (Track 6.1)
+            - name: GITOPS_SEED_SUBDIR
+              value: gitops-repo
+            - name: GITOPS_PROD_REPO_NAME
+              value: gitops-prod-spring-boot-lw-poc
+            - name: GITOPS_PROD_REPO_DESCRIPTION
+              value: Lightwell TSSC student prod GitOps chart (Track 6.2); seed digest is wrong
+            - name: GITOPS_PROD_SEED_SUBDIR
+              value: gitops-prod-repo
+            - name: SKELETON_REPO_NAME
+              value: lightwell-java-service
+            - name: SKELETON_REPO_DESCRIPTION
+              value: 'RHDH Software Template skeleton (fetch:template; Module 3)'
+            - name: SKELETON_SEED_SUBDIR
+              value: skeleton
+            - name: ADMIN_USER
+              valueFrom:
+                secretKeyRef:
+                  name: gitea-admin
+                  key: username
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: gitea-admin
+                  key: password
+            - name: ADMIN_EMAIL
+              valueFrom:
+                secretKeyRef:
+                  name: gitea-admin
+                  key: email
+          imagePullPolicy: IfNotPresent
+          volumeMounts:
+            - name: seed
+              mountPath: /seed
+          terminationMessagePolicy: File
+          image: 'registry.access.redhat.com/ubi9/ubi:latest'
+      serviceAccount: gitea-seed
+      volumes:
+        - name: seed
+          configMap:
+            name: gitea-student-repo-seed
+            defaultMode: 493
+      dnsPolicy: ClusterFirst
+  ttlSecondsAfterFinished: 86400
+  suspend: false
+  parallelism: 1
+  podReplacementPolicy: TerminatingOrFailed
+  completionMode: NonIndexed
+

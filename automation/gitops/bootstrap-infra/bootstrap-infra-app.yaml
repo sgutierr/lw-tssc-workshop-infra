@@ -7,13 +7,13 @@ spec:
   project: default
   source:
     repoURL: https://github.com/sgutierr/lw-tssc-workshop-infra.git
-    targetRevision: "1.0"
+    targetRevision: "main"
     path: automation/gitops/bootstrap-infra
     helm:
       valuesObject:
         gitops:
           repoUrl: https://github.com/sgutierr/lw-tssc-workshop-infra.git
-          revision: "1.0"
+          revision: "main"
         argocd:
           namespace: openshift-gitops
         deployer:
