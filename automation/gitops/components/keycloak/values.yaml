@@ -3,7 +3,7 @@
 
 keycloak:
   enabled: true
-  namespace: sso
+  namespace: sso-keycloak
   name: keycloak
   # Route host prefix → sso.<deployer.domain> (required by rhtpa.oidcIssuer helper)
   routeHostPrefix: sso
