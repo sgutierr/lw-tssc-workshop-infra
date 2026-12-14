@@ -3,10 +3,10 @@
 
 keycloak:
   enabled: true
-  namespace: sso-keycloak
+  namespace: sso
   name: keycloak
   # Route host prefix → sso.<deployer.domain> (required by rhtpa.oidcIssuer helper)
-  routeHostPrefix: sso
+  routeHostPrefix: sso-keycloak
   image: quay.io/keycloak/keycloak:26.0.2
   replicas: 1
   # anyuid SCC — Keycloak image UID expectations under restricted OpenShift SCCs
