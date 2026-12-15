@@ -41,7 +41,7 @@ central:
     pvcSize: 50Gi
   scanner:
     # Scanner V4 preferred on recent RHACS; analyzer scaling kept modest for CNV
-    replicas: 2
+    replicas: 1
     autoScaling: Disabled
   egress:
     # Online pulls vulnerability feeds; Offline for air-gapped (not default here)
