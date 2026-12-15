@@ -230,6 +230,8 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
   name: edit
+
+---  
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -237,7 +239,9 @@ metadata:
   namespace: stackrox
 rules:
   - apiGroups: ["platform.stackrox.io"]
-    resources: ["centrals"]
+    resources:
+      - centrals
+      - securedclusters
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
 
 ---
@@ -254,3 +258,4 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: argocd-manage-acs-central  
+
