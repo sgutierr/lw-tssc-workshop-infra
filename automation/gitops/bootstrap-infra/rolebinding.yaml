@@ -240,7 +240,7 @@ metadata:
 rules:
   - apiGroups: ["platform.stackrox.io"]
     resources: ["centrals", "securedclusters"]
-    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+    verbs: ["get", "patch", "update",  "create", "watch", "list"]
 
   - apiGroups: ["tekton.dev"]
     resources: ["pipelines", "tasks"]
@@ -253,6 +253,8 @@ rules:
   - apiGroups: ["batch"]
     resources: ["jobs"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]    
+
+        
 
 ---
 apiVersion: rbac.authorization.k8s.io/v1
