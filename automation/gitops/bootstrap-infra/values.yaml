@@ -61,7 +61,7 @@ components:
 
   # Chart: automation/gitops/components/rhacs (#6). Enable when cluster capacity is ready.
   rhacs:
-    enabled: true
+    enabled: false
     namespace: stackrox
     syncWave: "10"
 
