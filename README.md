@@ -41,3 +41,10 @@ Claude will walk you through the entire content lifecycle — from intake and sp
 3. `cd lightwell-tssc-workshop`
 4. Start Claude CLI: `claude`
 5. Run `/rhdp-publishing-house` — and you're off!
+
+### ACS Installation 
+   ```
+helm install -n stackrox   --create-namespace stackrox-central-services rhacs/central-services   --set imagePullSecrets.username=xxxxxx   --set imagePullSecrets.password=xxxxxx   --set central.exposure.route.enabled=true --skip-crds
+   ```
+
+
