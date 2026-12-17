@@ -44,7 +44,16 @@ Claude will walk you through the entire content lifecycle — from intake and sp
 
 ### ACS Installation 
    ```
-helm install -n stackrox   --create-namespace stackrox-central-services rhacs/central-services   --set imagePullSecrets.username=xxxxxx   --set imagePullSecrets.password=xxxxxx   --set central.exposure.route.enabled=true --skip-crds
+oc new-project stackrox
+
+helm install -n stackrox  stackrox-central-services rhacs/central-services --set central.exposure.route.enabled=true --skip-crds --set central.db.password.generate=true --set env.openshift=4   --set central.adminPassword.value="XXXXXXXXXX"
    ```
+  
+### Uninstall RHACS
+   ```
+helm uninstall -n stackrox stackrox-central-services
+   ```
+https://access.redhat.com/kb/7019657
+
 
 
